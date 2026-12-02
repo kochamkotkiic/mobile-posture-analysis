@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -50,6 +51,7 @@ import com.postureguard.ui.components.SecondaryButton
 import com.postureguard.ui.components.SectionLabel
 import com.postureguard.ui.components.SmallButton
 import com.postureguard.ui.components.TextLink
+import com.postureguard.ui.formatTimeOfDay
 import com.postureguard.ui.theme.StatusColors
 
 /**
@@ -164,7 +166,13 @@ private fun FriendLists(state: FriendsUiState, viewModel: FriendsViewModel) {
         if (state.friends.isNotEmpty()) {
             item { ListHeader("Friends") }
             items(state.friends, key = { it.id }) { f ->
-                FriendRow(f, subtitle = if (f.favorite) "Favorite · gets your alerts" else f.friend.email.orEmpty()) {
+                val alertedAt = state.alertedAt[f.friend.uid]
+                val subtitle = when {
+                    alertedAt != null -> "Slouched for 10 min · alert at ${formatTimeOfDay(alertedAt)}"
+                    f.favorite -> "Favorite · gets your alerts"
+                    else -> f.friend.email.orEmpty()
+                }
+                FriendRow(f, subtitle, subtitleColor = if (alertedAt != null) StatusColors.Bad else null) {
                     FavoriteStar(f.favorite, enabled = f.id !in state.busy) { viewModel.toggleFavorite(f) }
                     SmallButton("Challenge", onClick = { viewModel.challenge(f) }, primary = true, enabled = f.id !in state.busy)
                 }
@@ -187,7 +195,7 @@ private fun ListHeader(text: String) {
 }
 
 @Composable
-private fun FriendRow(f: Friendship, subtitle: String, actions: @Composable () -> Unit) {
+private fun FriendRow(f: Friendship, subtitle: String, subtitleColor: Color? = null, actions: @Composable () -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             InitialAvatar(f.friend.shownName)
@@ -197,7 +205,7 @@ private fun FriendRow(f: Friendship, subtitle: String, actions: @Composable () -
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = subtitleColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

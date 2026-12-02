@@ -24,7 +24,10 @@ fun formatShortDuration(totalSeconds: Long): String {
     }
 }
 
-/** "today at 14:02", "yesterday at 09:15" or "24 Nov at 18:30". */
+/** "14:02" (local time). */
+fun formatTimeOfDay(millis: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))
+
+/** "today at 14:02","yesterday at 09:15" or "24 Nov at 18:30". */
 fun formatCalibrationTime(millis: Long, now: Long = System.currentTimeMillis()): String {
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))
     val day = Calendar.getInstance().apply { timeInMillis = millis }

@@ -37,11 +37,23 @@ data class FriendsUiState(
     val error: String? = null,
     /** Short confirmation, e.g. "Challenge sent to Emilia". */
     val info: String? = null,
+    /** A favorite friend's 10-minute alert that arrived while the app was open (banner until dismissed). */
+    val friendAlert: FriendAlert? = null,
+    /** Friend uid -> when their last posture alert arrived (this app session), for the mark in the list. */
+    val alertedAt: Map<String, Long> = emptyMap(),
 ) {
+    /** Name for the banner; the friend list may still be loading when the alert arrives. */
+    val friendAlertName: String?
+        get() = friendAlert?.let { a ->
+            friendships.firstOrNull { it.friend.uid == a.friendUid }?.friend?.shownName ?: "A friend"
+        }
     val incoming: List<Friendship> get() = friendships.filter { it.isIncomingRequest }
     val friends: List<Friendship> get() = friendships.filter { it.isAccepted }.sortedByDescending { it.favorite }
     val outgoing: List<Friendship> get() = friendships.filter { it.isOutgoingRequest }
 }
+
+/** A friend who marked me as favorite has slouched for 10 minutes (push `posture_alert`). */
+data class FriendAlert(val friendUid: String?, val receivedAtMillis: Long)
 
 /**
  * Multi-user feature (Zenon): sign-in, friends, favorites, challenges, and reporting the 10-minute alert
@@ -70,10 +82,15 @@ class FriendsViewModel(application: Application) : AndroidViewModel(application)
                     if (account != null && changed) refresh()
                 }
         }
-        // Push (Nuno): a friend request / acceptance arrived -> refresh the list at once
+        // Push (Nuno): a friend request / acceptance arrived -> refresh the list at once;
+        // a favorite friend's posture alert -> banner in the app (not only the system notification)
         viewModelScope.launch {
             PushEvents.events.collect { event ->
-                if (event is PushEvent.FriendRequest || event is PushEvent.FriendAccepted) refresh()
+                when (event) {
+                    is PushEvent.FriendRequest, is PushEvent.FriendAccepted -> refresh()
+                    is PushEvent.PostureAlert -> onFriendAlert(event.userUid)
+                    else -> Unit
+                }
             }
         }
     }
@@ -207,6 +224,23 @@ class FriendsViewModel(application: Application) : AndroidViewModel(application)
             }
         }
     }
+
+    /**
+     * A favorite friend slouched for 10 minutes: show the in-app banner and mark them in the list.
+     * Called for a push received while the app is open, and when the user opens the app from that push.
+     */
+    fun onFriendAlert(friendUid: String?, receivedAtMillis: Long = System.currentTimeMillis()) {
+        _state.update {
+            it.copy(
+                friendAlert = FriendAlert(friendUid, receivedAtMillis),
+                alertedAt = if (friendUid != null) it.alertedAt + (friendUid to receivedAtMillis) else it.alertedAt,
+            )
+        }
+        // Sender not in the loaded list (e.g. app just opened from the notification): load it for the name
+        if (friendUid != null && _state.value.friendships.none { it.friend.uid == friendUid }) refresh()
+    }
+
+    fun dismissFriendAlert() = _state.update { it.copy(friendAlert = null) }
 
     // --- helpers --------------------------------------------------------------------------------------
 

@@ -1,5 +1,6 @@
 package com.postureguard
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -28,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.lifecycleScope
 import com.postureguard.posture.PostureEvent
@@ -36,6 +38,7 @@ import com.postureguard.ui.common.AskForNotificationPermission
 import com.postureguard.ui.calibration.CalibrationScreen
 import com.postureguard.ui.friends.ChallengeCard
 import com.postureguard.ui.friends.ChallengeViewModel
+import com.postureguard.ui.friends.FriendAlertBanner
 import com.postureguard.ui.friends.FriendsScreen
 import com.postureguard.ui.friends.FriendsViewModel
 import kotlinx.coroutines.launch
@@ -66,6 +69,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Push notifications (Nuno): the channel must exist before the first notification arrives
         Notifications.createChannel(this)
+        if (savedInstanceState == null) handleNotificationTap(intent)
 
         // 10 min of continuous bad posture -> tell the cloud, which notifies the favorite friends (D6 / D9)
         lifecycleScope.launch {
@@ -106,67 +110,93 @@ class MainActivity : ComponentActivity() {
                         screen = Screen.CALIBRATION
                     }
 
-                    Crossfade(targetState = screen, label = "screen") { current ->
-                        when (current) {
-                            Screen.LOADING -> Box(screenModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                            }
-                            Screen.WELCOME -> WelcomeScreen(
-                                onGetStarted = { screen = Screen.CALIBRATION },
-                                modifier = screenModifier,
-                            )
-                            Screen.CALIBRATION -> {
-                                val canGoBack = hasCalibration == true
-                                BackHandler(enabled = canGoBack) { screen = Screen.MONITOR }
-                                CalibrationScreen(
-                                    viewModel = calibrationViewModel,
-                                    lifecycleOwner = this@MainActivity,
-                                    developerTools = developerTools,
-                                    onStartMonitoring = { screen = Screen.MONITOR },
-                                    onBack = if (canGoBack) ({ screen = Screen.MONITOR }) else null,
+                    Box(Modifier.fillMaxSize()) {
+                        Crossfade(targetState = screen, label = "screen") { current ->
+                            when (current) {
+                                Screen.LOADING -> Box(screenModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                                }
+                                Screen.WELCOME -> WelcomeScreen(
+                                    onGetStarted = { screen = Screen.CALIBRATION },
                                     modifier = screenModifier,
                                 )
-                            }
-                            Screen.MONITOR -> Box(Modifier.fillMaxSize()) {
-                                MonitorScreen(
-                                    viewModel = monitorViewModel,
-                                    lifecycleOwner = this@MainActivity,
-                                    developerTools = developerTools,
-                                    onRecalibrate = { openCalibration() },
-                                    onOpenSettings = { settingsOpen = true },
-                                    onOpenFriends = { friendsOpen = true },
-                                    modifier = screenModifier,
-                                    topContent = {
-                                        val challenge by challengeViewModel.state.collectAsState()
-                                        ChallengeCard(
-                                            state = challenge,
-                                            onStart = challengeViewModel::start,
-                                            onClose = challengeViewModel::close,
-                                            onDismissSentResult = challengeViewModel::dismissSentResult,
-                                        )
-                                    },
-                                )
-                                OverlayLayer(visible = friendsOpen) {
-                                    FriendsScreen(
-                                        viewModel = friendsViewModel,
-                                        onClose = { friendsOpen = false },
+                                Screen.CALIBRATION -> {
+                                    val canGoBack = hasCalibration == true
+                                    BackHandler(enabled = canGoBack) { screen = Screen.MONITOR }
+                                    CalibrationScreen(
+                                        viewModel = calibrationViewModel,
+                                        lifecycleOwner = this@MainActivity,
+                                        developerTools = developerTools,
+                                        onStartMonitoring = { screen = Screen.MONITOR },
+                                        onBack = if (canGoBack) ({ screen = Screen.MONITOR }) else null,
                                         modifier = screenModifier,
                                     )
                                 }
-                                OverlayLayer(visible = settingsOpen) {
-                                    SettingsScreen(
-                                        viewModel = settingsViewModel,
-                                        onClose = { settingsOpen = false },
+                                Screen.MONITOR -> Box(Modifier.fillMaxSize()) {
+                                    MonitorScreen(
+                                        viewModel = monitorViewModel,
+                                        lifecycleOwner = this@MainActivity,
+                                        developerTools = developerTools,
                                         onRecalibrate = { openCalibration() },
+                                        onOpenSettings = { settingsOpen = true },
+                                        onOpenFriends = { friendsOpen = true },
                                         modifier = screenModifier,
+                                        topContent = {
+                                            val challenge by challengeViewModel.state.collectAsState()
+                                            ChallengeCard(
+                                                state = challenge,
+                                                onStart = challengeViewModel::start,
+                                                onClose = challengeViewModel::close,
+                                                onDismissSentResult = challengeViewModel::dismissSentResult,
+                                            )
+                                        },
                                     )
+                                    OverlayLayer(visible = friendsOpen) {
+                                        FriendsScreen(
+                                            viewModel = friendsViewModel,
+                                            onClose = { friendsOpen = false },
+                                            modifier = screenModifier,
+                                        )
+                                    }
+                                    OverlayLayer(visible = settingsOpen) {
+                                        SettingsScreen(
+                                            viewModel = settingsViewModel,
+                                            onClose = { settingsOpen = false },
+                                            onRecalibrate = { openCalibration() },
+                                            modifier = screenModifier,
+                                        )
+                                    }
                                 }
                             }
                         }
+                        // A favorite friend slouched for 10 minutes: banner over every screen, not only the notification
+                        FriendAlertBanner(
+                            name = friends.friendAlertName,
+                            receivedAtMillis = friends.friendAlert?.receivedAtMillis,
+                            onDismiss = friendsViewModel::dismissFriendAlert,
+                            modifier = screenModifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 24.dp, end = 24.dp),
+                        )
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationTap(intent)
+    }
+
+    /**
+     * App opened by tapping a push that Android showed while the app was in the background: FCM puts the
+     * message's data (type, user_uid, ...) into the intent extras. Show the friend's alert in the app too.
+     */
+    private fun handleNotificationTap(intent: Intent?) {
+        val extras = intent?.extras ?: return
+        if (extras.getString("type") != "posture_alert") return
+        friendsViewModel.onFriendAlert(extras.getString("user_uid"))
+        intent.removeExtra("type") // handled once, not again after a configuration change
     }
 }
 

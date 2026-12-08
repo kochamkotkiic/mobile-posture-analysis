@@ -209,6 +209,16 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
             settingsRepository.settings.map { it.classifierMode to it.serverUrl }.distinctUntilChanged()
                 .collect { (mode, url) -> inputs.trySend(Input.NewMode(mode, url)) }
         }
+        // Test mode (30 s alert) and session recording are developer tools. Switching the tools off in Settings
+        // ends them: the alert goes back to 10 minutes, and a running recording is saved (its Stop button is gone).
+        viewModelScope.launch {
+            settingsRepository.settings.map { it.developerTools }.distinctUntilChanged().collect { enabled ->
+                if (!enabled) {
+                    if (_state.value.testMode) setTestMode(false)
+                    if (_state.value.recording != null) stopRecording()
+                }
+            }
+        }
         // Account switch in the Friends screen (it lies over the monitor, which keeps running): without this, the
         // bad-posture timer, smoothing and session tiles of the previous user would carry over to the next one.
         viewModelScope.launch {

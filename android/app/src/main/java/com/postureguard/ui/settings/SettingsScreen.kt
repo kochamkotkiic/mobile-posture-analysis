@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -22,18 +20,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.postureguard.remote.ClassifierMode
 import com.postureguard.ui.components.ChoiceRow
@@ -107,7 +97,7 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Gap(16.dp)
-                ServerUrlField(settings.serverUrl, viewModel::setServerUrl)
+                ServerUrlField(settings.serverUrl)
                 SectionDivider()
 
                 // --- Developer ---------------------------------------------------------------------
@@ -152,34 +142,17 @@ private fun SettingRow(title: String, detail: String, control: @Composable () ->
     }
 }
 
-/** Edits locally and saves on "Done" or when the screen closes (not on every key press). */
+/** The cloud server the app talks to: shown for information only, not editable. */
 @Composable
-private fun ServerUrlField(savedUrl: String, onSave: (String) -> Unit) {
-    var edited by remember { mutableStateOf<String?>(null) }
-    val focusManager = LocalFocusManager.current
-    val latestEdited by rememberUpdatedState(edited)
-    val latestSaved by rememberUpdatedState(savedUrl)
-    val latestOnSave by rememberUpdatedState(onSave)
-
-    fun save() {
-        val value = latestEdited ?: return
-        if (value.isNotBlank() && value.trim() != latestSaved) latestOnSave(value)
-    }
-    DisposableEffect(Unit) { onDispose { save() } }
-
+private fun ServerUrlField(url: String) {
     OutlinedTextField(
-        value = edited ?: savedUrl,
-        onValueChange = { edited = it },
+        value = url,
+        onValueChange = {},
+        readOnly = true,
         modifier = Modifier.fillMaxWidth(),
         label = { Text("Server address") },
-        supportingText = { Text("Local server: http://10.0.2.2:8000, or http://localhost:8000 after \"adb reverse tcp:8000 tcp:8000\" · cloud: Nuno's https URL") },
         singleLine = true,
         shape = MaterialTheme.shapes.medium,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = {
-            save()
-            focusManager.clearFocus()
-        }),
     )
 }
 

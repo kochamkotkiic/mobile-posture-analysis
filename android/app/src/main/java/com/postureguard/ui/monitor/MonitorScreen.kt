@@ -83,7 +83,8 @@ fun MonitorScreen(
                 landmarks = if (developerTools) Triple(state.nose, state.leftShoulder, state.rightShoulder) else null,
                 accent = if (look.isBad) StatusColors.Bad else Color.Transparent,
             ) {
-                LiveChip(look.dot, Modifier.align(Alignment.TopStart).padding(14.dp))
+                // Bad posture: the status panel's dot is white (on red), but "Live" stays green: monitoring is running
+                LiveChip(if (look.isBad) StatusColors.Good else look.dot, Modifier.align(Alignment.TopStart).padding(14.dp))
             }
             Spacer(Modifier.width(20.dp))
 
@@ -175,7 +176,7 @@ private fun StatusPanel(look: StatusLook) {
     }
 }
 
-/** Small "● Live" pill on the camera; the dot has the status colour. */
+/** Small "● Live" pill on the camera; the dot has the status colour (green also during bad posture). */
 @Composable
 private fun LiveChip(dot: Color, modifier: Modifier = Modifier) {
     Row(

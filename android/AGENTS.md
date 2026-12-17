@@ -33,9 +33,10 @@ Full plan, decisions and team split: `../.claude/skills/posture-mobile/SKILL.md`
     (`latency.csv`). The pipeline never waits for the network: answers come back via `PosturePipeline.addLatePredictions`.
   - `calibration/`: `CalibrationManager`, `CalibrationRepository` (DataStore)
   - `alert/`: `AlertManager`
-  - `settings/`: `SettingsRepository` (DataStore): classifier mode, server URL, developer tools switch
+  - `settings/`: `SettingsRepository` (DataStore): classifier mode, developer tools switch. The server URL is fixed
+    (`AppSettings.DEFAULT_SERVER_URL`, shown read-only in Settings); change it there to use a local server
   - `cloud/`: `CloudApi` (HttpURLConnection + org.json, no extra libraries) for Nuno's API
-    (`cloud/README.md`): `/me`, `/friends`, `/alerts`, `/tasks`. Base URL = the server address setting.
+    (`cloud/README.md`): `/me`, `/friends`, `/alerts`, `/tasks`. Base URL = `AppSettings.DEFAULT_SERVER_URL`.
   - `challenge/`: `ChallengeRecorder` (plain Kotlin, unit-tested): 3 s countdown + 5 s recording of the
     normalized features from `MonitorViewModel.challengeFrames` (read-only hook). The cloud judges them (D3).
     `ui/friends/ChallengeViewModel` checks the server every 15 s for challenges and answers (until FCM push).

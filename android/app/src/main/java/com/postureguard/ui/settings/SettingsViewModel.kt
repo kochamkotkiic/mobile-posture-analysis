@@ -35,10 +35,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { repository.setClassifierMode(mode) }
     }
 
-    fun setServerUrl(url: String) {
-        viewModelScope.launch { repository.setServerUrl(url) }
-    }
-
     fun setDeveloperTools(enabled: Boolean) {
         viewModelScope.launch { repository.setDeveloperTools(enabled) }
     }
